@@ -1,16 +1,18 @@
 import React, { useState } from 'react';
-import { Monitor, Mail, Lock, LogIn } from 'lucide-react';
+import { Monitor, Mail, Phone, Lock, LogIn } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
+import { useAuth } from '../../contexts/AuthContext';
 
 interface DesktopEmployerLoginProps {
   onLoginSuccess: () => void;
 }
 
 export function DesktopEmployerLogin({ onLoginSuccess }: DesktopEmployerLoginProps) {
-  const [email, setEmail] = useState('');
+  const [emailOrPhone, setEmailOrPhone] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const { signIn } = useAuth();
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -18,18 +20,17 @@ export function DesktopEmployerLogin({ onLoginSuccess }: DesktopEmployerLoginPro
     setLoading(true);
 
     try {
-      const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
-        email: email.trim(),
-        password: password,
-      });
+      // Use the signIn method from AuthContext which handles both email and phone
+      await signIn(emailOrPhone.trim(), password);
 
-      if (authError) throw authError;
+      // Get the current user to check their role
+      const { data: { user } } = await supabase.auth.getUser();
 
-      if (authData.user) {
+      if (user) {
         const { data: profile, error: profileError } = await supabase
           .from('profiles')
           .select('role')
-          .eq('id', authData.user.id)
+          .eq('id', user.id)
           .single();
 
         if (profileError) throw profileError;
@@ -69,15 +70,19 @@ export function DesktopEmployerLogin({ onLoginSuccess }: DesktopEmployerLoginPro
         <form onSubmit={handleLogin} className="space-y-4">
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">
-              Email Address
+              Email or Phone Number
             </label>
             <div className="relative">
-              <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
+              {emailOrPhone.includes('@') ? (
+                <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
+              ) : (
+                <Phone className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
+              )}
               <input
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="employer@example.com"
+                type="text"
+                value={emailOrPhone}
+                onChange={(e) => setEmailOrPhone(e.target.value)}
+                placeholder="email@example.com or phone number"
                 required
                 className="w-full pl-11 pr-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
               />
